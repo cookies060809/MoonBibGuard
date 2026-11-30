@@ -9,10 +9,10 @@
 | 作品名 | MoonBibGuard |
 | 一句话定位 | 基于 MoonBit 的离线 Markdown + BibTeX 引用一致性检查库与 CLI |
 | 仓库 | https://github.com/cookies060809/MoonBibGuard |
-| Mooncakes | https://mooncakes.io/docs/cookies060809/moonbibguard（`0.1.0` → `0.1.1` → `0.2.0`） |
+| Mooncakes | https://mooncakes.io/docs/cookies060809/moonbibguard（`0.1.0` → `0.1.1` → `0.2.0` → `0.2.1`） |
 | 许可 | MIT |
 | 语言 / 后端 | MoonBit（分析层 100% MoonBit，含配置解析）+ JS 后端；Node.js 仅做 argv 与文件 IO |
-| 版本 | `0.2.0` |
+| 版本 | `0.2.1` |
 
 ## 2. 对照六条验收标准
 
@@ -51,7 +51,7 @@
 
 **开发与验证能力**
 
-- 95 项测试全部通过，`moon check --target js --deny-warn` 零警告，`moon fmt` 幂等（CI 用 `git diff --exit-code` 校验）。
+- 105 项测试全部通过，`moon check --target js --deny-warn` 零警告，`moon fmt` 幂等（CI 用 `git diff --exit-code` 校验）。
 - CI 覆盖：类型检查、单元测试、构建、六组样例退出码、JSON 基准比对、GitHub 注解前缀、`--strict` 语义、SARIF/配置 schema 校验、一键演示脚本。
 - `scripts/bench.mjs` 给出可复现的性能数据（1 万条文献 + 1 万条引用 167 ms）。
 - 提交历史按功能切分，且每个版本都有 tag。
@@ -60,7 +60,7 @@
 
 ```bash
 moon check --target js --deny-warn     # 零警告
-moon test  --target js                 # Total tests: 95, passed: 95, failed: 0
+moon test  --target js                 # Total tests: 105, passed: 105, failed: 0
 moon build --target js
 ```
 
@@ -101,8 +101,8 @@ MoonBibGuard 引用一致性检查
 - [x] 公开仓库链接与 MIT 许可
 - [x] README（定位、快速开始、规则表、CLI、API、演示结果、限制、路线）
 - [x] 可复现演示（六组样例 + 一键脚本 + 八组场景断言）
-- [x] 测试与 CI 结果（95 项 / 零警告 / Actions 全绿）
-- [x] Mooncakes 发布页（`0.1.0`、`0.1.1`、`0.2.0`）
+- [x] 测试与 CI 结果（105 项 / 零警告 / Actions 全绿）
+- [x] Mooncakes 发布页（`0.1.0`、`0.1.1`、`0.2.0`、`0.2.1`）
 - [x] 架构、规则、兼容性、性能四份文档 + `CHANGELOG.md`
 - [x] JSON 报告与配置文件的 schema（`schema/`）
 - [ ] 赛事群昵称改为 GitHub ID（`cookies060809`）—— 由作者本人在群里完成

@@ -5,7 +5,7 @@
 MoonBibGuard 只做一件事：检查你在 Markdown 里写的引用，和你的 `.bib` 文献库是否对得上，并把问题定位到**文件、行、列**。不联网、不依赖 GPU、不调用大模型。
 
 [![CI](https://github.com/cookies060809/MoonBibGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/cookies060809/MoonBibGuard/actions/workflows/ci.yml)
-[![Mooncakes](https://img.shields.io/badge/mooncakes-0.2.0-6a5acd)](https://mooncakes.io/docs/cookies060809/moonbibguard)
+[![Mooncakes](https://img.shields.io/badge/mooncakes-0.2.1-6a5acd)](https://mooncakes.io/docs/cookies060809/moonbibguard)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 ## 它解决什么问题
@@ -140,7 +140,7 @@ JSON 报告结构（示例见 `examples/expected.json`，可用 `JSON.parse` 直
   "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
   "version": "2.1.0",
   "runs": [{
-    "tool": { "driver": { "name": "MoonBibGuard", "version": "0.2.0", "rules": [ ... ] } },
+    "tool": { "driver": { "name": "MoonBibGuard", "version": "0.2.1", "rules": [ ... ] } },
     "results": [{
       "ruleId": "MBG001", "ruleIndex": 0, "level": "error",
       "message": { "text": "未定义引用 attention2025：文献库中不存在该引用键" },
@@ -245,7 +245,7 @@ moon run --target js cmd/main -- examples/paper-project/intro.md examples/paper-
 ## 测试与 CI
 
 ```bash
-moon test --target js          # 95 项，全部通过
+moon test --target js          # 105 项，全部通过
 moon check --target js --deny-warn   # 零警告
 ```
 
@@ -290,7 +290,7 @@ MoonBibGuard 的定位是**离线、可定位、可嵌入**：既能当 CLI 用�
 
 `v0.1.1` 完成 P1：`@string` 宏与 `#` 拼接、多 Markdown 批量检查（`--bib` / `analyze_docs`）、`--format github` 注解、`--strict` 门禁、72 项测试、跨平台路径归一。
 
-`v0.2.0` 面向开发者工作流：SARIF 2.1.0 输出、`.moonbibguard.json` 配置（规则开关 / 级别改写，读写都做了容错）、JSON 与配置的 schema 校验、仿真实论文演示项目、性能基准、95 项测试。
+`v0.2.0` 面向开发者工作流：SARIF 2.1.0 输出、`.moonbibguard.json` 配置（规则开关 / 级别改写，读写都做了容错）、JSON 与配置的 schema 校验、仿真实论文演示项目、性能基准、`ignore` 路径忽略、编辑距离长度剪枝、CI 复用模板、开发历程、105 项测试。
 
 后续候选（未承诺）：路径级忽略规则、Pandoc 运行时对照脚本、编辑器 LSP 集成、`.bib` 排序与格式化建议。
 
