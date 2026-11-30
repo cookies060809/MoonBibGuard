@@ -25,6 +25,14 @@
     "bib": {
       "type": "string",
       "minLength": 1
+    },
+    "ignore": {
+      "type": "array",
+      "description": "Path patterns whose diagnostics are dropped. `*` stays within a segment, `**` crosses segments, `?` is one character.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   }
 }

@@ -14,7 +14,11 @@ pub fn extract_citations(String) -> Array[Citation]
 
 pub fn format_report(Report, markdown_file? : String, bib_file? : String) -> String
 
+pub fn glob_match(String, String) -> Bool
+
 pub fn levenshtein(String, String) -> Int32
+
+pub fn matches_ignore(String, Array[String]) -> Bool
 
 pub fn parse_bibtex(String) -> BibDatabase
 
@@ -67,6 +71,7 @@ pub(all) struct Config {
   format : String
   strict : Bool
   bib : String
+  ignore : Array[String]
 }
 
 pub(all) struct Diagnostic {

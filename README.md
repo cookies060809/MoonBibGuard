@@ -161,13 +161,14 @@ JSON 报告结构（示例见 `examples/expected.json`，可用 `JSON.parse` 直
 ```json
 {
   "rules": { "MBG003": "off", "MBG004": "warning" },
+  "ignore": ["docs/legacy/**", "vendor/*.md"],
   "format": "sarif",
   "strict": true,
   "bib": "references.bib"
 }
 ```
 
-优先级是**命令行 > 配置文件 > 内置默认**。配置写坏（JSON 语法错、级别拼错、顶层不是对象）只会打印一条提示并退回默认值，不会让 CI 变红；Windows 编辑器加的 UTF-8 BOM 会被自动去掉。
+优先级是**命令行 > 配置文件 > 内置默认**。配置写坏（JSON 语法错、级别拼错、顶层不是对象）只会打印一条提示并退回默认值，不会让 CI 变红；Windows 编辑器加的 UTF-8 BOM 会被自动去掉。`ignore` 只丢弃命中的诊断，被忽略文件里的引用仍计入统计与「未使用文献」判定。
 
 规则语义、级别设计、退出码与 SARIF 映射的完整说明在 [`docs/rules.md`](docs/rules.md)。机器可读的约定在 [`schema/report.schema.json`](schema/report.schema.json) 与 [`schema/config.schema.json`](schema/config.schema.json)，CI 用 `scripts/check-schema.mjs` 校验真实输出符合 schema。
 

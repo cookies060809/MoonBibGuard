@@ -91,3 +91,66 @@ test "applying an empty config changes nothing" {
   assert_eq(same.error_count, report.error_count)
   assert_eq(same.warning_count, report.warning_count)
 }
+
+///|
+test "glob star stays inside one path segment" {
+  assert_true(@moonbibguard.glob_match("docs/*.md", "docs/a.md"))
+  assert_true(!@moonbibguard.glob_match("docs/*.md", "docs/sub/a.md"))
+}
+
+///|
+test "glob double star crosses segments" {
+  assert_true(@moonbibguard.glob_match("docs/**", "docs/sub/deep/a.md"))
+  assert_true(@moonbibguard.glob_match("**/*.md", "a/b/c.md"))
+  assert_true(@moonbibguard.glob_match("**/*.md", "c.md"))
+}
+
+///|
+test "glob question mark matches one character" {
+  assert_true(@moonbibguard.glob_match("ch?.md", "ch1.md"))
+  assert_true(!@moonbibguard.glob_match("ch?.md", "ch10.md"))
+}
+
+///|
+test "ignore patterns are read and normalised" {
+  let (config, problem) = @moonbibguard.parse_config(
+    "{\"ignore\":[\"docs\\\\legacy/**\",\"vendor/**\"]}",
+  )
+  assert_true(problem is None)
+  assert_eq(config.ignore.length(), 2)
+  assert_eq(config.ignore[0], "docs/legacy/**")
+}
+
+///|
+test "ignored paths drop their diagnostics" {
+  let docs : Array[(String, String)] = [
+    ("src/main.md", "正文 [@ok]"),
+    ("vendor/old.md", "旧文 [@ghost]"),
+  ]
+  let bib = "@misc{ok, title = {OK}}"
+  let raw = @moonbibguard.analyze_docs(docs, bib)
+  assert_eq(raw.error_count, 1)
+  let (config, _) = @moonbibguard.parse_config("{\"ignore\":[\"vendor/**\"]}")
+  let filtered = @moonbibguard.apply_config(raw, config)
+  assert_eq(filtered.error_count, 0)
+  assert_eq(filtered.diagnostics.length(), 0)
+  assert_eq(filtered.citation_count, 2)
+}
+
+///|
+test "non-matching ignore keeps diagnostics" {
+  let (config, _) = @moonbibguard.parse_config("{\"ignore\":[\"vendor/**\"]}")
+  let report = @moonbibguard.analyze(
+    "正文 [@ghost]", "@misc{ok, title = {OK}}",
+  )
+  let filtered = @moonbibguard.apply_config(report, config)
+  assert_eq(filtered.error_count, 1)
+}
+
+///|
+test "ignore must be an array of strings" {
+  let (_, problem) = @moonbibguard.parse_config("{\"ignore\":\"vendor/**\"}")
+  assert_true(problem is Some(_))
+  let (_, problem2) = @moonbibguard.parse_config("{\"ignore\":[123]}")
+  assert_true(problem2 is Some(_))
+}
