@@ -59,3 +59,28 @@ for (const n of targets) {
     `${n}\t${(meta.bibBytes / 1024).toFixed(1)} KB\t${(meta.mdBytes / 1024).toFixed(1)} KB\t${min.toFixed(1)}\t${avg.toFixed(1)}\t${runs[0].code}`
   );
 }
+
+// 未定义引用占比最高的最坏情况：每个未命中都要在文献库里找最相近的键。
+// 长度剪枝让明显不可能更近的候选直接跳过，这组数据用来看它的效果。
+function writeUndefinedHeavy(entries, cites) {
+  fs.mkdirSync(work, { recursive: true });
+  const bib = [];
+  for (let i = 0; i < entries; i++) {
+    bib.push(`@misc{key${i}, title = {Synthetic Title ${i}}}`);
+  }
+  fs.writeFileSync(path.join(work, "refs.bib"), bib.join("\n\n") + "\n");
+  const md = [];
+  for (let i = 0; i < cites; i++) md.push(`第 ${i + 1} 段：无匹配引用 [@ghost${i}x]。`);
+  fs.writeFileSync(path.join(work, "paper.md"), md.join("\n") + "\n");
+}
+
+console.log("\n最坏情况（未定义引用 × 大文献库）");
+console.log("文獻条目\t未定义引用\t最小(ms)\t平均(ms)\t退出码");
+for (const entries of [1000, 5000]) {
+  writeUndefinedHeavy(entries, 300);
+  const runs = [];
+  for (let i = 0; i < 3; i++) runs.push(runOnce());
+  const min = Math.min(...runs.map((r) => r.ms));
+  const avg = runs.reduce((a, r) => a + r.ms, 0) / runs.length;
+  console.log(`${entries}\t300\t${min.toFixed(1)}\t${avg.toFixed(1)}\t${runs[0].code}`);
+}

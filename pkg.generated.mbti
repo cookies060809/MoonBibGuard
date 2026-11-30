@@ -16,6 +16,8 @@ pub fn format_report(Report, markdown_file? : String, bib_file? : String) -> Str
 
 pub fn glob_match(String, String) -> Bool
 
+pub fn length_gap_within(String, String, Int32) -> Bool
+
 pub fn levenshtein(String, String) -> Int32
 
 pub fn matches_ignore(String, Array[String]) -> Bool

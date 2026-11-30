@@ -66,6 +66,17 @@ fn best_length_ok(best : String, key : String) -> Bool {
 }
 
 ///|
+/// True when the two lengths differ by at most `limit`. Used as a cheap
+/// pre-filter before running `levenshtein`: no edit script can be shorter than
+/// the length difference, so a wider gap can never beat the current best.
+pub fn length_gap_within(a : String, b : String, limit : Int32) -> Bool {
+  let la = a.length()
+  let lb = b.length()
+  let gap = if la > lb { la - lb } else { lb - la }
+  gap <= limit
+}
+
+///|
 /// Analyzes one or more Markdown documents against one BibTeX library.
 /// `docs` holds `(file_name, markdown_text)` pairs.
 pub fn analyze_docs(
@@ -147,10 +158,16 @@ pub fn analyze_docs(
         let mut best = ""
         let mut best_distance = 3
         for entry in db.entries {
-          let d = levenshtein(cite.key, entry.key)
-          if d < best_distance {
-            best_distance = d
-            best = entry.key
+          // Levenshtein distance is at least the length difference, so any
+          // candidate that cannot beat `best_distance` is skipped without
+          // running the O(n*m) table. This keeps a large library cheap when
+          // there are many undefined citations.
+          if length_gap_within(cite.key, entry.key, best_distance - 1) {
+            let d = levenshtein(cite.key, entry.key)
+            if d < best_distance {
+              best_distance = d
+              best = entry.key
+            }
           }
         }
         let suggestion = if best_length_ok(best, cite.key) {

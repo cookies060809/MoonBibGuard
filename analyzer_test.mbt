@@ -188,3 +188,51 @@ test "empty document list yields an empty but valid report" {
   assert_eq(report.entry_count, 1)
   assert_eq(report.error_count, 0)
 }
+
+///|
+test "length gap prefilter accepts near lengths only" {
+  assert_true(@moonbibguard.length_gap_within("vaswani2107", "vaswani2017", 2))
+  assert_true(@moonbibguard.length_gap_within("a", "abc", 2))
+  assert_true(!@moonbibguard.length_gap_within("a", "abcd", 2))
+}
+
+///|
+test "suggestion survives the length prefilter in a large library" {
+  let bib = StringBuilder()
+  for i = 0; i < 300; i = i + 1 {
+    bib.write_string(
+      "@misc{key\{i}, title = {T\{i}}, author = {A}, year = {2020}}\n",
+    )
+  }
+  bib.write_string("@misc{vaswani2017, title = {Attention}, year = {2017}}\n")
+  let report = @moonbibguard.analyze("正文 [@vaswani2107]", bib.to_string())
+  let mut suggestion = ""
+  for d in report.diagnostics {
+    if d.code == "MBG001" {
+      match d.suggestion {
+        Some(s) => suggestion = s
+        None => ()
+      }
+    }
+  }
+  assert_true(suggestion.contains("vaswani2017"))
+  assert_true(suggestion.contains("编辑距离 2"))
+}
+
+///|
+test "prefilter does not hide a closer candidate behind a longer key" {
+  // `unrelatedkeywithlotsofcharacters` has a large length gap, so it is skipped
+  // without an edit-distance run; the真正相近的 key must still win.
+  let bib = "@misc{unrelatedkeywithlotsofcharacters, title = {U}}\n@misc{smith2024, title = {S}}"
+  let report = @moonbibguard.analyze("正文 [@smith2025]", bib)
+  let mut suggestion = ""
+  for d in report.diagnostics {
+    if d.code == "MBG001" {
+      match d.suggestion {
+        Some(s) => suggestion = s
+        None => ()
+      }
+    }
+  }
+  assert_true(suggestion.contains("smith2024"))
+}
