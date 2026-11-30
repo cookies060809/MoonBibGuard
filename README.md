@@ -154,6 +154,10 @@ JSON 报告结构（示例见 `examples/expected.json`，可用 `JSON.parse` 直
 }
 ```
 
+### 在别人的仓库里复用
+
+`examples/github-actions/moonbibguard.yml` 是一份可直接复制的工作流模板：它把 MoonBibGuard 按 tag 当作工具拉下来构建，对仓库里 `git ls-files` 收集到的 Markdown 跑检查，有错误就让 job 失败，同时产出一份 SARIF 上传到 code scanning。只需要改三个变量（`MBG_VERSION`、`BIB_FILE`、`MD_FILES`），不需要把本项目 fork 进你的仓库。
+
 ### 配置文件 `.moonbibguard.json`
 
 不想每次都敲一堆参数，或者某个项目的「未使用文献」本来就要保留，就写一个配置文件（放在当前目录会自动读取，也可以用 `--config` 指别处）：

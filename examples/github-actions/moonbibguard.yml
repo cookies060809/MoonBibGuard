@@ -1,0 +1,68 @@
+# MoonBibGuard 可复用工作流模板
+#
+# 用法：把本文件复制到你自己的论文 / 文档仓库的 .github/workflows/ 下，
+# 按注释改三处（MBG_VERSION、BIB_FILE、MD_FILES），提交即可。
+#
+# 它做三件事：
+#   1. 把 MoonBibGuard 作为「工具」拉下来并构建（固定 tag，避免上游变动影响你）；
+#   2. 对本仓库的 Markdown 跑引用一致性检查，有错误就让 job 失败（门禁）；
+#   3. 额外产出一份 SARIF 并上传，问题会出现在 Security → Code scanning 里。
+#
+# 如果你只是想要一个「有错就红、没错就绿」的门禁，删掉最后两个 step 即可。
+
+name: Citation check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  moonbibguard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # 上传 SARIF 需要；不需要 SARIF 时可删
+
+    env:
+      # 改这里：固定到你想用的版本，升级时改 tag
+      MBG_VERSION: v0.2.0
+      # 改这里：你的文献库路径
+      BIB_FILE: references.bib
+      # 改这里：要检查的 Markdown（这里用 git 跟踪的 .md 自动收集，排除 node_modules 等）
+      MD_FILES: $(git ls-files '*.md' ':!:node_modules/**' ':!:vendor/**')
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        uses: hustcer/setup-moonbit@v1
+
+      - name: Build MoonBibGuard CLI
+        run: |
+          git clone --depth 1 --branch "$MBG_VERSION" \
+            https://github.com/cookies060809/MoonBibGuard.git /tmp/moonbibguard
+          cd /tmp/moonbibguard
+          moon build --target js
+          node _build/js/debug/build/cmd/main/main.js --version
+
+      - name: Check citations (fails the job on errors)
+        run: |
+          node /tmp/moonbibguard/_build/js/debug/build/cmd/main/main.js \
+            $MD_FILES --bib "$BIB_FILE"
+
+      - name: Produce SARIF
+        if: always()
+        run: |
+          node /tmp/moonbibguard/_build/js/debug/build/cmd/main/main.js \
+            $MD_FILES --bib "$BIB_FILE" --format sarif -o moonbibguard.sarif || true
+          # SARIF 里的路径必须是仓库相对路径；上面的调用已经归一为 `/` 分隔
+          test -s moonbibguard.sarif
+
+      - name: Upload SARIF to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: moonbibguard.sarif
+          category: moonbibguard
