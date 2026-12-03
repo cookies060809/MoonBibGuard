@@ -232,14 +232,32 @@ fn parse_bare(cs : Array[Char], n : Int32, pos : Int32) -> (String, Int32) {
 }
 
 ///|
+fn all_digits(s : String) -> Bool {
+  if s.length() == 0 {
+    return false
+  }
+  for c in s {
+    if !char_is_digit(c) {
+      return false
+    }
+  }
+  true
+}
+
+///|
 /// Parses a BibTeX value expression: `{literal}`, `"literal"`, a macro name,
 /// or several of them joined with `#`.
+///
+/// A bare token that is not a number and not a defined `@string` macro is a
+/// real BibTeX error ("macro undefined"), not a literal — so it is reported
+/// instead of being pasted into the value.
 fn parse_value(
   cs : Array[Char],
   n : Int32,
   pos : Int32,
   line : Int32,
   macros : Map[String, String],
+  errors : Array[BibParseError],
 ) -> (String, Int32, Int32, Bool) {
   let sb = StringBuilder()
   let mut i = pos
@@ -276,6 +294,7 @@ fn parse_value(
         break
       }
     } else {
+      let token_line = l
       let (token, p2) = parse_bare(cs, n, i)
       if token == "" {
         ok = any
@@ -283,7 +302,16 @@ fn parse_value(
       }
       match macros.get(lowercase(token)) {
         Some(v) => sb.write_string(v)
-        None => sb.write_string(token)
+        None =>
+          if !all_digits(token) {
+            errors.push({
+              line: token_line,
+              message: "未定义的宏 \{token}（@string 需在使用前定义）",
+            })
+            sb.write_string(token)
+          } else {
+            sb.write_string(token)
+          }
       }
       i = p2
       any = true
@@ -375,7 +403,7 @@ fn parse_entry_body(
     let (p3, nl3) = skip_space(cs, n, i, l)
     i = p3
     l = nl3
-    let (value, p4, nl4, ok) = parse_value(cs, n, i, l, macros)
+    let (value, p4, nl4, ok) = parse_value(cs, n, i, l, macros, errors)
     i = p4
     l = nl4
     if !ok {
@@ -471,7 +499,7 @@ fn parse_string_def(
     let (p3, nl3) = skip_space(cs, n, i, l)
     i = p3
     l = nl3
-    let (value, p4, nl4, ok) = parse_value(cs, n, i, l, macros)
+    let (value, p4, nl4, ok) = parse_value(cs, n, i, l, macros, errors)
     i = p4
     l = nl4
     if !ok {
@@ -489,6 +517,28 @@ fn parse_string_def(
 }
 
 ///|
+/// The twelve month macros every BibTeX implementation predefines. They are
+/// part of the database layer, not a style: `month = jun` is valid without a
+/// `@string` definition, so treating it as an undefined macro would be a false
+/// positive. An explicit `@string{jun = ...}` still overrides the default.
+fn month_defaults() -> Array[(String, String)] {
+  [
+    ("jan", "January"),
+    ("feb", "February"),
+    ("mar", "March"),
+    ("apr", "April"),
+    ("may", "May"),
+    ("jun", "June"),
+    ("jul", "July"),
+    ("aug", "August"),
+    ("sep", "September"),
+    ("oct", "October"),
+    ("nov", "November"),
+    ("dec", "December"),
+  ]
+}
+
+///|
 /// Parses a BibTeX library into entries, macro definitions and syntax errors.
 pub fn parse_bibtex(text : String) -> BibDatabase {
   let cs = text.to_array()
@@ -496,6 +546,9 @@ pub fn parse_bibtex(text : String) -> BibDatabase {
   let entries : Array[BibEntry] = []
   let errors : Array[BibParseError] = []
   let macros : Map[String, String] = Map([])
+  for pair in month_defaults() {
+    macros.set(pair.0, pair.1)
+  }
   let mut i = 0
   let mut line = 1
   while i < n {

@@ -182,14 +182,16 @@ test "string macro names are case insensitive" {
 ///|
 test "unknown bare word is kept verbatim instead of dropped" {
   let db = @moonbibguard.parse_bibtex("@misc{m1, title = {T}, month = jan}")
-  assert_eq(db.entries[0].fields.get("month").unwrap(), "jan")
+  // `jan` is a predefined month macro, so it expands like BibTeX does.
+  assert_eq(db.entries[0].fields.get("month").unwrap(), "January")
 }
 
 ///|
 test "@string definitions are exposed through the macros map" {
   let db = @moonbibguard.parse_bibtex("@string{my = {Val}}")
   assert_eq(db.macros.get("my").unwrap(), "Val")
-  assert_eq(db.macros.length(), 1)
+  // 12 month macros are predefined, so the table is never empty.
+  assert_eq(db.macros.length(), 13)
 }
 
 ///|
