@@ -129,23 +129,83 @@ pub fn analyze_docs(
       None => seen.set(entry.key, entry.line)
     }
   }
-  // MBG004: missing required fields
+  // MBG006: broken or ill-typed crossref links
   for entry in db.entries {
+    match crossref_issue(entry, index) {
+      Some(Missing(parent)) =>
+        diags.push({
+          code: "MBG006",
+          severity: Error,
+          file: bib_file,
+          line: entry.line,
+          column: 0,
+          message: "条目 \{entry.key} 的 crossref 指向 \{parent}，但文献库里没有这个键",
+          suggestion: Some(
+            "补上 \{parent} 条目，或把 crossref 改成实际存在的键",
+          ),
+        })
+      Some(SelfRef) =>
+        diags.push({
+          code: "MBG006",
+          severity: Error,
+          file: bib_file,
+          line: entry.line,
+          column: 0,
+          message: "条目 \{entry.key} 的 crossref 指向它自己",
+          suggestion: Some(
+            "删掉这个 crossref，或改为引用另一条父条目",
+          ),
+        })
+      Some(Cycle(key)) =>
+        diags.push({
+          code: "MBG006",
+          severity: Error,
+          file: bib_file,
+          line: entry.line,
+          column: 0,
+          message: "条目 \{entry.key} 的 crossref 链形成循环，回到 \{key}",
+          suggestion: Some("断开循环：让链上某一条不再 crossref"),
+        })
+      Some(TypeMismatch(parent, child_type, parent_type)) =>
+        diags.push({
+          code: "MBG006",
+          severity: Warning,
+          file: bib_file,
+          line: entry.line,
+          column: 0,
+          message: "条目 \{entry.key}（@\{child_type}）crossref 到 @\{parent_type} 条目 \{parent}，类型不匹配",
+          suggestion: Some(
+            "检查 crossref 目标是否为对应类型的父条目",
+          ),
+        })
+      None => ()
+    }
+  }
+  // MBG004: missing required fields — judged on the *effective* entry, so a
+  // field inherited through crossref counts as present.
+  for entry in db.entries {
+    let effective = effective_fields(entry, index)
+    let parent = crossref_parent(entry)
     for field in required_fields(entry.entry_type) {
-      match entry.fields.get(field) {
+      match effective.get(field) {
         Some(_) => ()
-        None =>
+        None => {
+          let inherited_note = match parent {
+            Some(pk) => "（crossref 目标 \{pk} 也没有提供该字段）"
+            None => ""
+          }
           diags.push({
             code: "MBG004",
             severity: Warning,
             file: bib_file,
             line: entry.line,
             column: 0,
-            message: "条目 \{entry.key}（@\{entry.entry_type}）缺少字段 \{field}",
+            message: "条目 \{entry.key}（@\{entry.entry_type}）缺少字段 \{field}\{inherited_note}",
             suggestion: Some(
               "补全 \{field} 字段，否则导出参考文献时该条目可能显示不完整",
             ),
           })
+        }
       }
     }
   }
@@ -187,11 +247,40 @@ pub fn analyze_docs(
       }
     }
   }
-  // MBG003: unused entries
+  // MBG003: unused entries.
+  //
+  // Crossref changes the basis: a `@inproceedings` that is cited makes its
+  // `@proceedings` parent reachable, and BibTeX never prints the parent on its
+  // own. So usage propagates from a cited child to its parent chain before the
+  // unused check runs. Without this, every crossref-ed library would report its
+  // parents as unused.
   let cited : Map[String, Bool] = Map([])
   for item in tagged {
     let (_, cite) = item
     cited.set(cite.key, true)
+  }
+  let mut changed = true
+  while changed {
+    changed = false
+    for entry in db.entries {
+      let used = match cited.get(entry.key) {
+        Some(_) => true
+        None => false
+      }
+      if used {
+        match crossref_parent(entry) {
+          Some(pk) =>
+            match cited.get(pk) {
+              Some(_) => ()
+              None => {
+                cited.set(pk, true)
+                changed = true
+              }
+            }
+          None => ()
+        }
+      }
+    }
   }
   for entry in db.entries {
     match cited.get(entry.key) {

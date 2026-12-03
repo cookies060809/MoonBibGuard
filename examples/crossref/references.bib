@@ -1,0 +1,24 @@
+% 典型的 crossref 用法：论文集信息只写一次，每篇论文靠 crossref 继承。
+% MoonBibGuard 0.3.0 起按 docs/spec.md §4 解析：booktitle 从父条目 title 继承，
+% 父条目因被依赖而不报「未使用」。
+
+@proceedings{icml2024,
+  title     = {Proceedings of the 41st International Conference on Machine Learning},
+  year      = {2024},
+  publisher = {PMLR},
+  address   = {Vienna, Austria}
+}
+
+@inproceedings{lee2024,
+  author    = {Lee, Kyungmin and Novak, Petra},
+  title     = {Sparse Attention Revisited},
+  pages     = {1201--1215},
+  crossref  = {icml2024}
+}
+
+@inproceedings{okafor2024,
+  author    = {Okafor, Ada},
+  title     = {Calibration under Distribution Shift},
+  pages     = {3388--3402},
+  crossref  = {icml2024}
+}

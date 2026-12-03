@@ -12,6 +12,7 @@ fn sarif_rule_id(code : String) -> String {
     "MBG003" => "unused-entry"
     "MBG004" => "missing-field"
     "MBG005" => "bibtex-syntax"
+    "MBG006" => "crossref"
     _ => "unknown-rule"
   }
 }
@@ -24,7 +25,8 @@ fn sarif_rule_index(code : String) -> Int32 {
     "MBG003" => 2
     "MBG004" => 3
     "MBG005" => 4
-    _ => 5
+    "MBG006" => 5
+    _ => 6
   }
 }
 
@@ -77,6 +79,13 @@ fn sarif_rules() -> String {
   sb.write_string(
     sarif_rule(
       "MBG005", "BibTeX 语法错误（值未闭合、字段缺 = 等）", "error",
+    ),
+  )
+  sb.write_string(",\n        ")
+  sb.write_string(
+    sarif_rule(
+      "MBG006", "crossref 链接失效：目标不存在、自引用、循环或父条目类型不匹配",
+      "error",
     ),
   )
   sb.write_string("\n      ]\n")

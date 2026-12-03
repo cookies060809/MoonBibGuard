@@ -45,6 +45,7 @@ run_case "boundary       边界写法" 0 examples/boundary/paper.md --bib exampl
 run_case "broken         五类规则齐发" 1 examples/broken/paper.md --bib examples/broken/references.bib
 run_case "book           多文件 + @string" 1 examples/book/ch1-intro.md examples/book/ch2-method.md --bib examples/book/references.bib
 run_case "paper-project  仿真实论文 + 配置文件" 0 examples/paper-project/intro.md examples/paper-project/method.md --config examples/paper-project/.moonbibguard.json
+run_case "crossref       依赖继承 + 父条目不算未使用" 0 examples/crossref/paper.md --bib examples/crossref/references.bib
 run_case "sarif          SARIF 报告（paper）" 1 examples/paper.md examples/references.bib --format sarif
 
 echo

@@ -38,6 +38,7 @@ $cases = @(
   @{ name = "broken         五类规则齐发"; args = @("examples/broken/paper.md", "--bib", "examples/broken/references.bib"); want = 1 },
   @{ name = "book           多文件 + @string"; args = @("examples/book/ch1-intro.md", "examples/book/ch2-method.md", "--bib", "examples/book/references.bib"); want = 1 },
   @{ name = "paper-project  仿真实论文 + 配置文件"; args = @("examples/paper-project/intro.md", "examples/paper-project/method.md", "--config", "examples/paper-project/.moonbibguard.json"); want = 0 },
+  @{ name = "crossref       依赖继承 + 父条目不算未使用"; args = @("examples/crossref/paper.md", "--bib", "examples/crossref/references.bib"); want = 0 },
   @{ name = "sarif          SARIF 报告（paper）"; args = @("examples/paper.md", "examples/references.bib", "--format", "sarif"); want = 1 }
 )
 
