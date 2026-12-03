@@ -8,9 +8,19 @@ pub fn analyze_docs(Array[(String, String)], String, bib_file? : String) -> Repo
 
 pub fn apply_config(Report, Config) -> Report
 
+pub fn crossref_issue(BibEntry, Map[String, Array[BibEntry]]) -> CrossrefIssue?
+
+pub fn crossref_parent(BibEntry) -> String?
+
 pub fn default_config() -> Config
 
+pub fn effective_fields(BibEntry, Map[String, Array[BibEntry]], depth? : Int32) -> Map[String, String]
+
+pub fn expected_parent_types(String) -> Array[String]
+
 pub fn extract_citations(String) -> Array[Citation]
+
+pub fn first_entry(Map[String, Array[BibEntry]], String) -> BibEntry?
 
 pub fn format_report(Report, markdown_file? : String, bib_file? : String) -> String
 
@@ -74,6 +84,13 @@ pub(all) struct Config {
   strict : Bool
   bib : String
   ignore : Array[String]
+}
+
+pub(all) enum CrossrefIssue {
+  Missing(String)
+  SelfRef
+  Cycle(String)
+  TypeMismatch(String, String, String)
 }
 
 pub(all) struct Diagnostic {
