@@ -5,7 +5,7 @@
 MoonBibGuard 只做一件事：检查你在 Markdown 里写的引用，和你的 `.bib` 文献库是否对得上，并把问题定位到**文件、行、列**。不联网、不依赖 GPU、不调用大模型。
 
 [![CI](https://github.com/cookies060809/MoonBibGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/cookies060809/MoonBibGuard/actions/workflows/ci.yml)
-[![Mooncakes](https://img.shields.io/badge/mooncakes-0.2.1-6a5acd)](https://mooncakes.io/docs/cookies060809/moonbibguard)
+[![Mooncakes](https://img.shields.io/badge/mooncakes-0.3.0-6a5acd)](https://mooncakes.io/docs/cookies060809/moonbibguard)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 ## 它解决什么问题
@@ -86,7 +86,17 @@ import {
 | `MBG002` | 错误 | 同一引用键被多个 BibTeX 条目重复定义 |
 | `MBG003` | 警告 | 文献库里有条目，正文从未引用 |
 | `MBG004` | 警告 | 按条目类型缺少必需字段（`@article` 需 `author/title/year/journal` 等） |
-| `MBG005` | 错误 | BibTeX 语法错误：值未闭合、字段缺 `=`、条目缺 `{,` 等 |
+| `MBG005` | 错误 | BibTeX 语法错误：值未闭合、字段缺 `=`、条目缺 `{,`、未定义宏 |
+| `MBG006` | 错误 / 警告 | `crossref` 链接失效：目标不存在、自引用、循环（错误）；父条目类型不匹配（警告） |
+
+## 兼容目标
+
+判定的依据是一份**规范性文档**，不是「常见语法」这种模糊说法：[`docs/spec.md`](docs/spec.md) 把 BibTeX 规范自身的分层作为边界——
+
+- **L1 数据库语法 + L2 语义**：完全支持，包括 `@string`、12 个月份内置宏、`crossref` 继承与依赖传播、条目类型必需字段表；
+- **L3 呈现层**（`.bst` 样式、排序、姓名缩写）：明确不做，因为一致性判定与样式无关。
+
+`docs/spec.md` 还给出一致性矩阵：每条规范条款 → 实现文件 → 测试用例。想知道「这个工具到底按什么标准判」，看那一份就够。
 
 ## 命令行用法
 
@@ -140,7 +150,7 @@ JSON 报告结构（示例见 `examples/expected.json`，可用 `JSON.parse` 直
   "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
   "version": "2.1.0",
   "runs": [{
-    "tool": { "driver": { "name": "MoonBibGuard", "version": "0.2.1", "rules": [ ... ] } },
+    "tool": { "driver": { "name": "MoonBibGuard", "version": "0.3.0", "rules": [ ... ] } },
     "results": [{
       "ruleId": "MBG001", "ruleIndex": 0, "level": "error",
       "message": { "text": "未定义引用 attention2025：文献库中不存在该引用键" },
@@ -234,7 +244,7 @@ moon run --target js cmd/main -- examples/paper-project/intro.md examples/paper-
 ## 实现要点
 
 - **BibTeX 用字符级状态机解析**，不是按逗号切分：正确处理嵌套花括号、引号包裹值、裸值（`year = 2023`）、跨行字段、`%` 注释、`@comment/@preamble` 跳过，并在报错后恢复到下一条 `@`，一条坏条目不会吞掉整个文献库。
-- **`@string` 宏与 `#` 拼接按 BibTeX 语义展开**：`@string{acm = {ACM Press}}` 定义后，`publisher = acm`、`booktitle = conf # { 2023}` 都会展开成实际文本；宏名大小写不敏感，未定义的裸词按原文保留。拼接时保留字面量首尾的空格，最后才对整个值做首尾裁剪，因此 `{NeurIPS} # { 2023}` 不会粘成 `NeurIPS2023`。
+- **`@string` 宏与 `#` 拼接按 BibTeX 语义展开**：`@string{acm = {ACM Press}}` 定义后，`publisher = acm`、`booktitle = conf # { 2023}` 都会展开成实际文本；宏名大小写不敏感；`jan`…`dec` 是 BibTeX 内置月份宏，直接可用；未定义的裸词以前按原文保留，`0.3.0` 起按规范报 `MBG005`（裸数字仍是数字字面量）。拼接时保留字面量首尾的空格，最后才对整个值做首尾裁剪，因此 `{NeurIPS} # { 2023}` 不会粘成 `NeurIPS2023`。
 - **Markdown 提取先切行再扫字符**：围栏代码块（``` / ~~~）内部整体跳过，行内反引号跨度跳过，只有 `[...]` 内部的 `@key` 才算引用，因此邮箱、数组中括号、普通链接都不会误报。`[@smith2024, pp. 12-15]`、`[see @a, ch. 3]`、`[**@b**]` 这类带前后缀的写法，键都会被正确截断。
 - **多文档合并判定**：每个引用带上来源文件名，未使用条目按所有文档的引用并集判断，跨章引用不会被误报为“未使用”。
 - **位置精确到列**：每个 `Citation` 记录 1-based 行号与键起始列号，诊断直接映射过去。
@@ -245,7 +255,7 @@ moon run --target js cmd/main -- examples/paper-project/intro.md examples/paper-
 ## 测试与 CI
 
 ```bash
-moon test --target js          # 105 项，全部通过
+moon test --target js          # 117 项，全部通过
 moon check --target js --deny-warn   # 零警告
 ```
 
@@ -258,7 +268,8 @@ moon check --target js --deny-warn   # 零警告
 | 一致性分析（18 项） | 干净文档、未定义引用、重复键、未使用文献、缺字段、语法错误、拼写建议、统计、代码块不计数、编辑距离、跨文档引用合并、出错文件归属、空文档列表 |
 | 报告输出（12 项） | 严重级别标签、空报告文案、文本报告位置、建议行、JSON 摘要、引号转义、可选字段、GitHub 注解格式、路径分隔符归一 |
 | 配置（10 项） | 默认值、空对象、字段读取、规则关闭、级别改写、非法级别、坏 JSON、非对象、BOM、空配置不改变结果 |
-| SARIF（6 项） | 头部与 schema、五条规则声明、结果字段、成功标志、路径归一、汇总计数 |
+| SARIF（6 项） | 头部与 schema、六条规则声明、结果字段、成功标志、路径归一、汇总计数 |
+| `crossref` 依赖（12 项） | `proceedings.title` → `booktitle` 继承、自身字段优先、两级链、目标缺失、自引用、循环、类型不匹配、未引用 vs 已引用的未使用判定、未定义宏、数字裸值、`@string` 先定义后使用 |
 
 CI 配置在 `.github/workflows/ci.yml`，使用 `hustcer/setup-moonbit` 安装工具链，依次跑 `moon check --deny-warn`、`moon test`、`moon build`，再用各样例做端到端退出码断言、JSON 与 `examples/expected.json` 的基准比对、`--format github` 注解前缀检查、`--strict` 语义检查、SARIF / 配置 schema 校验（`scripts/check-schema.mjs`）、一键演示脚本（`scripts/demo.sh`），最后检查 `moon fmt` 是否幂等。
 
@@ -290,7 +301,7 @@ MoonBibGuard 的定位是**离线、可定位、可嵌入**：既能当 CLI 用�
 
 `v0.1.1` 完成 P1：`@string` 宏与 `#` 拼接、多 Markdown 批量检查（`--bib` / `analyze_docs`）、`--format github` 注解、`--strict` 门禁、72 项测试、跨平台路径归一。
 
-`v0.2.0` 面向开发者工作流：SARIF 2.1.0 输出、`.moonbibguard.json` 配置（规则开关 / 级别改写，读写都做了容错）、JSON 与配置的 schema 校验、仿真实论文演示项目、性能基准、`ignore` 路径忽略、编辑距离长度剪枝、CI 复用模板、开发历程、105 项测试。
+`v0.2.0` 面向开发者工作流：SARIF 2.1.0 输出、`.moonbibguard.json` 配置（规则开关 / 级别改写，读写都做了容错）、JSON 与配置的 schema 校验、仿真实论文演示项目、性能基准、`ignore` 路径忽略、编辑距离长度剪枝、CI 复用模板、开发历程、`crossref` 继承与依赖传播、`MBG006`、内置月份宏、`docs/spec.md` 规范、117 项测试。
 
 后续候选（未承诺）：路径级忽略规则、Pandoc 运行时对照脚本、编辑器 LSP 集成、`.bib` 排序与格式化建议。
 

@@ -46,7 +46,8 @@ MoonBibGuard 要回答一个很窄的问题：**我 Markdown 正文里引用的�
 | --- | --- | --- |
 | `bibtex.mbt` | 把 BibTeX 文本变成条目、宏表、语法错误 | 任何输入都不 panic；坏条目不会吞掉后续条目 |
 | `citation.mbt` | 把 Markdown 文本变成带位置的引用列表 | 代码块 / 行内代码内的 `[@...]` 一律不算 |
-| `analyzer.mbt` | 对照引用与条目，产出诊断 | 一条诊断只对应一个可解释的事实；规则集合封闭（MBG001–005） |
+| `crossref.mbt` | 解析 `crossref` 依赖：生效字段、父链、循环检测 | 继承规则与 `docs/spec.md` §4 一致；链最多 16 层，循环必被报出而非死循环 |
+| `analyzer.mbt` | 对照引用与条目，产出诊断 | 一条诊断只对应一个可解释的事实；规则集合封闭（MBG001–006） |
 | `diagnostic.mbt` | 诊断 → 文本 / JSON / GitHub 注解 | 同一 Report 的 JSON 输出稳定、字段顺序固定 |
 | `cmd/main/main.mbt` | 参数解析、文件 IO、退出码 | 除它以外，库代码不接触文件系统 |
 
@@ -82,7 +83,7 @@ value := term ('#' term)*
 term  := '{' literal '}' | '"' literal '"' | bare-token
 ```
 
-- `bare-token` 先查宏表（键名小写），命中就展开，未命中就按原文保留。保留原文是有意的：`month = jan` 这类 BibTeX 内建宏我们不去模拟，宁可原样呈现，也不编造一个值。
+- `bare-token` 先查宏表（键名小写），命中就展开。**未命中且不是数字**时按规范报 `MBG005`（`0.3.0` 起；此前是静默保留原文，那会让 `journal = JMLR` 这种把键名当值的写法看起来"正常"）。12 个月份宏 `jan`…`dec` 在 `parse_bibtex` 初始化时预置，属于 BibTeX 内置宏而非样式，见 `docs/spec.md` §5。
 - `#` 拼接按顺序把各段文本拼起来。为了让 `{NeurIPS} # { 2023}` 得到 `NeurIPS 2023` 而不是 `NeurIPS2023`，`parse_braced` / `parse_quoted` **保留字面量首尾的空格**（内部连续空白仍折叠为一个空格），最后在 `parse_value` 返回前对**整值**做一次首尾裁剪。这是 v0.1.1 修掉的一个真实缺陷。
 - `@string{broken = {Val}` 这种缺闭合的情况，循环会在 `i >= n` 时退出，若没有 `closed` 标志就静默通过；现在用显式 `closed` 在循环外补一条错误。
 
