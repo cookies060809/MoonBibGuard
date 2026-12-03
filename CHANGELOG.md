@@ -2,6 +2,24 @@
 
 本项目的所有重要变更记录在这里，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.4.0] - 2026-12-03
+
+本期补齐 `docs/spec.md` §9 里曾声明的两项已知缺口，并把「与 Pandoc 一致」从文档论断变成可重跑的对照。
+
+### 新增
+
+- **多个文献库合并**：`--bib` 可重复（`--bib a.bib --bib b.bib`），所有条目的键进入同一索引，等价于 `\bibliography{a,b}`。跨库引用、跨文件 `crossref` / `xdata` 全部生效；跨文件重复键记 `MBG002` 并给出首次定义的文件与行；语法错误、缺字段、未使用各自指向真正所属的文件（`BibEntry.source`）。新 API `analyze_libraries(docs, libs)`，`analyze_docs` 变成它的单库封装。示例 `examples/multi-bib/`。
+- **`@xdata` 字段集**（BibLaTeX 扩展）：`xdata = {集合}` 可引用一个或多个 `@xdata` 条目。合并优先级为「自身字段 > `xdata` 集合 > `crossref` 父条目」，多集合按声明顺序先到者胜；`@xdata` 本身不参与必需字段检查，但被引用即视为使用。`MBG006` 扩展覆盖 `xdata` 目标缺失（error）、指向非 `@xdata` 条目（warning）、引用成环（error）。示例 `examples/xdata/`。
+- **与 Pandoc 的运行时对照**：`scripts/pandoc-compare.mjs` 生成同输入用例，分别跑本工具与 `pandoc --citeproc`，比对「未解析引用键集合」，输出 `docs/pandoc-comparison.md`；CI 新增独立 `pandoc` job。当前 8 组用例 8/8 一致。
+
+### 修复
+
+- **截断条目被静默接受**：当最后一个字段的值恰好闭合、但条目缺少 `}` 时，`parse_entry_body` 的循环在 `i < n` 条件处退出，`broken` 没有被置位，于是这条残缺条目被当成正常条目。改为用显式的 `closed` 标志判断，并补了回归测试。
+
+### 测试
+
+- 117 → **129 项**（`multi_test.mbt` 11 项 + 解析回归 1 项）。演示场景 9 → 11 组。
+
 ## [0.3.0] - 2026-12-03
 
 把「引用一致性」的判定依据钉在规范上：新增 `docs/spec.md`（规范性兼容目标），并补齐 BibTeX 里唯一一种条目间依赖 `crossref` 的语义。

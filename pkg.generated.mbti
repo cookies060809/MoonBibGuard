@@ -6,6 +6,8 @@ pub fn analyze(String, String, markdown_file? : String, bib_file? : String) -> R
 
 pub fn analyze_docs(Array[(String, String)], String, bib_file? : String) -> Report
 
+pub fn analyze_libraries(Array[(String, String)], Array[(String, String)]) -> Report
+
 pub fn apply_config(Report, Config) -> Report
 
 pub fn crossref_issue(BibEntry, Map[String, Array[BibEntry]]) -> CrossrefIssue?
@@ -48,6 +50,12 @@ pub fn to_sarif(Report, tool_version? : String) -> String
 
 pub fn version() -> String
 
+pub fn with_source(BibDatabase, String) -> BibDatabase
+
+pub fn xdata_issue(BibEntry, Map[String, Array[BibEntry]]) -> CrossrefIssue?
+
+pub fn xdata_parents(BibEntry) -> Array[String]
+
 // Errors
 
 // Types and methods
@@ -65,6 +73,7 @@ pub(all) struct BibEntry {
   author : String
   fields : Map[String, String]
   line : Int32
+  source : String
 }
 
 pub(all) struct BibParseError {
@@ -91,6 +100,9 @@ pub(all) enum CrossrefIssue {
   SelfRef
   Cycle(String)
   TypeMismatch(String, String, String)
+  MissingXdata(String)
+  XdataNotXdata(String, String)
+  XdataCycle(String)
 }
 
 pub(all) struct Diagnostic {

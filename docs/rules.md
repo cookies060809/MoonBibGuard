@@ -11,7 +11,7 @@ MoonBibGuard 的全部诊断都带稳定代码，代码是给程序和 CI 用的
 | `MBG003` | warning | `unused-entry` | 文献库里的条目在全部正文中都没被引用 | 可 |
 | `MBG004` | warning | `missing-field` | 条目按其类型缺少必需字段 | 可 |
 | `MBG005` | error | `bibtex-syntax` | BibTeX 语法错误：值未闭合、字段缺 `=`、条目缺 `{,`、`@string` 未闭合、未定义宏 | 可 |
-| `MBG006` | error / warning | `crossref` | `crossref` 链接失效：目标不存在、自引用、循环（error）；父条目类型不匹配（warning） | 可 |
+| `MBG006` | error / warning | `crossref` | `crossref` / `xdata` 链接失效：目标不存在、自引用、循环（error）；父条目类型不匹配、`xdata` 指向非字段集（warning） | 可 |
 
 默认级别的取舍：**能让参考文献表出错或让编译失败的记 error**（MBG001 / MBG002 / MBG005）；**会让输出不完整但不致命的记 warning**（MBG003 / MBG004）。所以默认退出码只把 error 当失败，warning 只是提醒。
 
@@ -47,7 +47,7 @@ MoonBibGuard 的全部诊断都带稳定代码，代码是给程序和 CI 用的
 
 多文件模式下判定依据是**全部文档引用键的并集**，只在第二章引用的文献不会被误报。
 
-**`crossref` 依赖会传播使用关系**：正文引用了子条目（如 `@inproceedings`），它的 `crossref` 父条目（如 `@proceedings`）也算被使用——BibTeX 不会单独打印父条目，只通过子条目使用它。所以「论文引了一条、它所在的论文集反被报未使用」这种误报不会发生。完整语义见 [`docs/spec.md`](spec.md) §4.2。
+**依赖会传播使用关系**：正文引用了子条目（如 `@inproceedings`），它的 `crossref` 父条目（如 `@proceedings`）也算被使用——BibTeX 不会单独打印父条目，只通过子条目使用它；条目用 `xdata = {集合}` 取字段时，该 `@xdata` 字段集同样算被使用。所以「论文引了一条、它所在的论文集反被报未使用」这种误报不会发生。完整语义见 [`docs/spec.md`](spec.md) §4.2/§4.4。
 
 **怎么修**：删掉该条目，或在正文补上引用。如果某些条目是「预留待引用」的，可以在配置里关掉这条规则。
 
@@ -68,7 +68,7 @@ MoonBibGuard 的全部诊断都带稳定代码，代码是给程序和 CI 用的
 
 只检查字段存在与否，不检查内容质量（比如年份是不是数字）。
 
-判定对象是**生效字段**：自身字段 + 沿 `crossref` 链继承来的字段。子条目写了 `crossref` 而没写 `booktitle` 时，只要父条目能提供（`@proceedings` 的 `title` 可作为 `booktitle` 来源），就不算缺字段；确实缺时，消息会注明「crossref 目标 X 也没有提供该字段」，方便一次定位到该补哪一层。完整规则见 [`docs/spec.md`](spec.md) §4、§6。
+判定对象是**生效字段**：自身字段 + `xdata` 字段集 + 沿 `crossref` 链继承来的字段（优先级：自身 > `xdata` > `crossref`）。子条目写了 `crossref` 而没写 `booktitle` 时，只要父条目能提供（`@proceedings` 的 `title` 可作为 `booktitle` 来源），就不算缺字段；确实缺时，消息会注明「crossref 目标 X 也没有提供该字段」，方便一次定位到该补哪一层。完整规则见 [`docs/spec.md`](spec.md) §4、§6。
 
 ### MBG006 crossref 链接问题（error / warning）
 
@@ -80,6 +80,9 @@ MoonBibGuard 的全部诊断都带稳定代码，代码是给程序和 CI 用的
 | `crossref` 指向自己 | error | 链立刻成环 |
 | 链形成循环（A→B→A） | error | 逐条报告，每条都指回环上被重复访问的键 |
 | 父条目类型不匹配 | warning | 如 `@inproceedings` 指向 `@article`；多数样式仍能排版，但字段来源可疑 |
+| `xdata` 目标不存在 | error | 字段集缺失，字段无法补齐 |
+| `xdata` 指向非 `@xdata` | warning | 数据模型错用，应改用 `crossref` 或新建 `@xdata` |
+| `xdata` 引用成环 | error | `a → b → a` |
 
 ```text
 [错误] MBG006 references.bib:12  条目 lee2024 的 crossref 指向 conf2024，但文献库里没有这个键

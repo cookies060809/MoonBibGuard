@@ -5,7 +5,7 @@
 MoonBibGuard 只做一件事：检查你在 Markdown 里写的引用，和你的 `.bib` 文献库是否对得上，并把问题定位到**文件、行、列**。不联网、不依赖 GPU、不调用大模型。
 
 [![CI](https://github.com/cookies060809/MoonBibGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/cookies060809/MoonBibGuard/actions/workflows/ci.yml)
-[![Mooncakes](https://img.shields.io/badge/mooncakes-0.3.0-6a5acd)](https://mooncakes.io/docs/cookies060809/moonbibguard)
+[![Mooncakes](https://img.shields.io/badge/mooncakes-0.4.0-6a5acd)](https://mooncakes.io/docs/cookies060809/moonbibguard)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 ## 它解决什么问题
@@ -87,13 +87,13 @@ import {
 | `MBG003` | 警告 | 文献库里有条目，正文从未引用 |
 | `MBG004` | 警告 | 按条目类型缺少必需字段（`@article` 需 `author/title/year/journal` 等） |
 | `MBG005` | 错误 | BibTeX 语法错误：值未闭合、字段缺 `=`、条目缺 `{,`、未定义宏 |
-| `MBG006` | 错误 / 警告 | `crossref` 链接失效：目标不存在、自引用、循环（错误）；父条目类型不匹配（警告） |
+| `MBG006` | 错误 / 警告 | `crossref` / `xdata` 链接失效：目标不存在、自引用、循环（错误）；类型不匹配、`xdata` 指向非字段集（警告） |
 
 ## 兼容目标
 
 判定的依据是一份**规范性文档**，不是「常见语法」这种模糊说法：[`docs/spec.md`](docs/spec.md) 把 BibTeX 规范自身的分层作为边界——
 
-- **L1 数据库语法 + L2 语义**：完全支持，包括 `@string`、12 个月份内置宏、`crossref` 继承与依赖传播、条目类型必需字段表；
+- **L1 数据库语法 + L2 语义**：完全支持，包括 `@string`、12 个月份内置宏、`crossref` 继承与依赖传播、`xdata` 字段集、多个 `.bib` 合并后的键空间、条目类型必需字段表；
 - **L3 呈现层**（`.bst` 样式、排序、姓名缩写）：明确不做，因为一致性判定与样式无关。
 
 `docs/spec.md` 还给出一致性矩阵：每条规范条款 → 实现文件 → 测试用例。想知道「这个工具到底按什么标准判」，看那一份就够。
@@ -106,7 +106,7 @@ node _build/js/debug/build/cmd/main/main.js <paper.md> [<ch2.md> ...] --bib <ref
 
 | 选项 | 作用 |
 | --- | --- |
-| `--bib <文件>` | 显式指定文献库；可一次检查多个 Markdown |
+| `--bib <文件>` | 指定文献库；**可重复**，`--bib a.bib --bib b.bib` 把多个库合并成一个键空间 |
 | `--config <文件>` | 指定配置文件，默认自动读取当前目录的 `.moonbibguard.json` |
 | `--json` | 输出机器可读 JSON 报告 |
 | `--format <格式>` | `text`（默认）、`json`、`github`、`sarif` |
@@ -150,7 +150,7 @@ JSON 报告结构（示例见 `examples/expected.json`，可用 `JSON.parse` 直
   "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
   "version": "2.1.0",
   "runs": [{
-    "tool": { "driver": { "name": "MoonBibGuard", "version": "0.3.0", "rules": [ ... ] } },
+    "tool": { "driver": { "name": "MoonBibGuard", "version": "0.4.0", "rules": [ ... ] } },
     "results": [{
       "ruleId": "MBG001", "ruleIndex": 0, "level": "error",
       "message": { "text": "未定义引用 attention2025：文献库中不存在该引用键" },
@@ -222,7 +222,7 @@ let report = @moonbibguard.apply_config(raw_report, config)
 | `levenshtein(a, b) -> Int` | 编辑距离，用于“是否想引用 …”建议 |
 | `required_fields(entry_type) -> Array[String]` | 各条目类型的必需字段表 |
 
-## 演示数据（六组，均可复现）
+## 演示数据（九组，均可复现，全部纳入 CI 与一键脚本）
 
 | 目录 | 场景 | 实测结果 |
 | --- | --- | --- |
@@ -232,6 +232,9 @@ let report = @moonbibguard.apply_config(raw_report, config)
 | `examples/boundary/` | 嵌套花括号、引号字段、裸年份、`[@k, p. 42]` 定位、行内代码 | 0 错误 · 0 警告，退出码 0 |
 | `examples/book/` | 两章 Markdown + 一个含 `@string` 宏的文献库：跨文件引用合并判定、笔误建议、真正未使用的条目 | 1 错误 · 1 警告，退出码 1 |
 | `examples/paper-project/` | 仿真实论文：两章正文 + 5 条带 `@string` 宏、嵌套花括号、DOI/URL 的文献，附 `.moonbibguard.json` | 0 错误 · 0 警告，退出码 0 |
+| `examples/crossref/` | 论文集 + 两篇只写 `crossref` 的论文：`booktitle` 继承、父条目不报未使用 | 0 错误 · 0 警告，退出码 0 |
+| `examples/multi-bib/` | 两个 `.bib`：论文集在 `library.bib`、论文在 `papers.bib`，`crossref` 跨文件 | 0 错误 · 0 警告，退出码 0 |
+| `examples/xdata/` | `@xdata` 字段集提供 `publisher`；另一条自行覆盖，验证「自身字段优先」 | 0 错误 · 0 警告，退出码 0 |
 
 ```bash
 moon run --target js cmd/main -- examples/clean/paper.md examples/clean/references.bib
@@ -239,6 +242,9 @@ moon run --target js cmd/main -- examples/broken/paper.md examples/broken/refere
 moon run --target js cmd/main -- examples/boundary/paper.md examples/boundary/references.bib
 moon run --target js cmd/main -- examples/book/ch1-intro.md examples/book/ch2-method.md --bib examples/book/references.bib
 moon run --target js cmd/main -- examples/paper-project/intro.md examples/paper-project/method.md --config examples/paper-project/.moonbibguard.json
+moon run --target js cmd/main -- examples/crossref/paper.md --bib examples/crossref/references.bib
+moon run --target js cmd/main -- examples/multi-bib/paper.md --bib examples/multi-bib/library.bib --bib examples/multi-bib/papers.bib
+moon run --target js cmd/main -- examples/xdata/paper.md --bib examples/xdata/references.bib
 ```
 
 ## 实现要点
@@ -246,7 +252,7 @@ moon run --target js cmd/main -- examples/paper-project/intro.md examples/paper-
 - **BibTeX 用字符级状态机解析**，不是按逗号切分：正确处理嵌套花括号、引号包裹值、裸值（`year = 2023`）、跨行字段、`%` 注释、`@comment/@preamble` 跳过，并在报错后恢复到下一条 `@`，一条坏条目不会吞掉整个文献库。
 - **`@string` 宏与 `#` 拼接按 BibTeX 语义展开**：`@string{acm = {ACM Press}}` 定义后，`publisher = acm`、`booktitle = conf # { 2023}` 都会展开成实际文本；宏名大小写不敏感；`jan`…`dec` 是 BibTeX 内置月份宏，直接可用；未定义的裸词以前按原文保留，`0.3.0` 起按规范报 `MBG005`（裸数字仍是数字字面量）。拼接时保留字面量首尾的空格，最后才对整个值做首尾裁剪，因此 `{NeurIPS} # { 2023}` 不会粘成 `NeurIPS2023`。
 - **Markdown 提取先切行再扫字符**：围栏代码块（``` / ~~~）内部整体跳过，行内反引号跨度跳过，只有 `[...]` 内部的 `@key` 才算引用，因此邮箱、数组中括号、普通链接都不会误报。`[@smith2024, pp. 12-15]`、`[see @a, ch. 3]`、`[**@b**]` 这类带前后缀的写法，键都会被正确截断。
-- **多文档合并判定**：每个引用带上来源文件名，未使用条目按所有文档的引用并集判断，跨章引用不会被误报为“未使用”。
+- **多文档、多文献库合并判定**：每个引用与每个条目都带来源文件名；未使用条目按所有文档的引用并集判断，跨章引用不会被误报；`--bib` 可重复，多个 `.bib` 合并成一个键空间，跨文件 `crossref` / `xdata` 照常生效，重复键与语法错误各自指向真正所属的文件。
 - **位置精确到列**：每个 `Citation` 记录 1-based 行号与键起始列号，诊断直接映射过去。
 - **拼写建议**：对所有文献键算 Levenshtein 距离，距离 1–2 且键长 ≥ 4 时才提示，避免噪声。
 - **配置与报告同为库能力**：`.moonbibguard.json` 由 `parse_config` 解析、`apply_config` 应用；规则开关与级别改写发生在报告层，所以文本 / JSON / GitHub / SARIF 四种输出看到的是同一份过滤结果。
@@ -255,7 +261,7 @@ moon run --target js cmd/main -- examples/paper-project/intro.md examples/paper-
 ## 测试与 CI
 
 ```bash
-moon test --target js          # 117 项，全部通过
+moon test --target js          # 129 项，全部通过
 moon check --target js --deny-warn   # 零警告
 ```
 
@@ -263,15 +269,16 @@ moon check --target js --deny-warn   # 零警告
 
 | 类别 | 覆盖内容 |
 | --- | --- |
-| BibTeX 解析（27 项） | 空库、单条、多行值、嵌套花括号、引号、裸值、括号式条目、重复键、未闭合、缺 `=`、缺 `{`、注释行、行号、中文标题、空白折叠、`@string` 展开、`#` 拼接、宏大小写、宏表导出、`@string` 未闭合 |
+| BibTeX 解析（28 项） | 空库、单条、多行值、嵌套花括号、引号、裸值、括号式条目、重复键、未闭合（含「末值已闭合但条目未闭合」的回归用例）、缺 `=`、缺 `{`、注释行、行号、中文标题、空白折叠、`@string` 展开、`#` 拼接、宏大小写、宏表导出、`@string` 未闭合 |
 | Markdown 提取（22 项） | 单引用、多引用、负号引用、定位信息、页码/章节前后缀、紧凑分号、加粗包裹、嵌套括号、列号、行号、围栏代码块、行内代码、普通链接、邮箱、未闭合围栏、特殊字符键 |
 | 一致性分析（18 项） | 干净文档、未定义引用、重复键、未使用文献、缺字段、语法错误、拼写建议、统计、代码块不计数、编辑距离、跨文档引用合并、出错文件归属、空文档列表 |
 | 报告输出（12 项） | 严重级别标签、空报告文案、文本报告位置、建议行、JSON 摘要、引号转义、可选字段、GitHub 注解格式、路径分隔符归一 |
 | 配置（10 项） | 默认值、空对象、字段读取、规则关闭、级别改写、非法级别、坏 JSON、非对象、BOM、空配置不改变结果 |
 | SARIF（6 项） | 头部与 schema、六条规则声明、结果字段、成功标志、路径归一、汇总计数 |
 | `crossref` 依赖（12 项） | `proceedings.title` → `booktitle` 继承、自身字段优先、两级链、目标缺失、自引用、循环、类型不匹配、未引用 vs 已引用的未使用判定、未定义宏、数字裸值、`@string` 先定义后使用 |
+| 多库与 `xdata`（11 项） | 跨库引用解析、跨文件 `crossref`、跨文件重复键（消息给出首次定义的文件与行）、语法错误归属、`xdata` 供给字段、自身字段优先、目标缺失、指向非 `@xdata`、引用成环、`@xdata` 不参与必需字段、字段集的使用传播 |
 
-CI 配置在 `.github/workflows/ci.yml`，使用 `hustcer/setup-moonbit` 安装工具链，依次跑 `moon check --deny-warn`、`moon test`、`moon build`，再用各样例做端到端退出码断言、JSON 与 `examples/expected.json` 的基准比对、`--format github` 注解前缀检查、`--strict` 语义检查、SARIF / 配置 schema 校验（`scripts/check-schema.mjs`）、一键演示脚本（`scripts/demo.sh`），最后检查 `moon fmt` 是否幂等。
+CI 配置在 `.github/workflows/ci.yml`，使用 `hustcer/setup-moonbit` 安装工具链，依次跑 `moon check --deny-warn`、`moon test`、`moon build`，再用各样例做端到端退出码断言、JSON 与 `examples/expected.json` 的基准比对、`--format github` 注解前缀检查、`--strict` 语义检查、SARIF / 配置 schema 校验（`scripts/check-schema.mjs`）、一键演示脚本（`scripts/demo.sh`），最后检查 `moon fmt` 是否幂等。另有一个独立的 `pandoc` job：安装 Pandoc 后跑 `scripts/pandoc-compare.mjs`，比对两边「未解析引用键」的集合，结果作为产物上传。
 
 性能数据见 [`docs/performance.md`](docs/performance.md)：一万条文献 + 一万条引用端到端约 167 ms（含 Node 启动开销）。
 
@@ -301,7 +308,7 @@ MoonBibGuard 的定位是**离线、可定位、可嵌入**：既能当 CLI 用�
 
 `v0.1.1` 完成 P1：`@string` 宏与 `#` 拼接、多 Markdown 批量检查（`--bib` / `analyze_docs`）、`--format github` 注解、`--strict` 门禁、72 项测试、跨平台路径归一。
 
-`v0.2.0` 面向开发者工作流：SARIF 2.1.0 输出、`.moonbibguard.json` 配置（规则开关 / 级别改写，读写都做了容错）、JSON 与配置的 schema 校验、仿真实论文演示项目、性能基准、`ignore` 路径忽略、编辑距离长度剪枝、CI 复用模板、开发历程、`crossref` 继承与依赖传播、`MBG006`、内置月份宏、`docs/spec.md` 规范、117 项测试。
+`v0.2.0` 面向开发者工作流：SARIF 2.1.0 输出、`.moonbibguard.json` 配置（规则开关 / 级别改写，读写都做了容错）、JSON 与配置的 schema 校验、仿真实论文演示项目、性能基准、`ignore` 路径忽略、编辑距离长度剪枝、CI 复用模板、开发历程、`crossref` 继承与依赖传播、`MBG006`、内置月份宏、`docs/spec.md` 规范、**多库合并**、**`@xdata` 字段集**、**与 Pandoc 的运行时对照**、129 项测试。
 
 后续候选（未承诺）：路径级忽略规则、Pandoc 运行时对照脚本、编辑器 LSP 集成、`.bib` 排序与格式化建议。
 

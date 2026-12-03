@@ -14,7 +14,8 @@
 | `0.1.1` | `@string` 宏与 `#` 拼接、多 Markdown 批量检查（`analyze_docs` / `--bib`）、`--format github` 注解、`--strict`、72 项测试 |
 | `0.2.0` | **SARIF 2.1.0 输出**、**`.moonbibguard.json` 配置（规则开关 / 级别改写，读写均容错）**、**JSON 与配置 schema + 零依赖校验器**、仿真实论文演示项目、性能基准、95 项测试、文档四件套（架构 / 规则 / 兼容性 / 性能） |
 | `0.2.1` | **`ignore` 路径忽略规则（`*` / `**` / `?` 通配，忽略诊断但保留引用计数）**、**编辑距离长度剪枝（最坏情况快 41%）**、可复用 GitHub Actions 模板、`docs/devlog.md` 开发历程、105 项测试 |
-| `0.3.0` | **`crossref` 字段继承与依赖传播、新增 `MBG006`**、12 个月份内置宏、未定义宏按规范报错、**`docs/spec.md` 规范性兼容目标**、`examples/crossref/` 演示、117 项测试 |
+| `0.3.0` | **`crossref` 字段继承与依赖传播、新增 `MBG006`**、12 个月份内置宏、未定义宏按规范报错、**`docs/spec.md` 规范性兼容目标**、`examples/crossref/` 演示、129 项测试 |
+| `0.4.0` | **多个 `.bib` 合并（`--bib` 可重复）**、**`@xdata` 字段集**、**与 Pandoc 的运行时对照（8/8 一致）**、修复「截断条目被静默接受」、129 项测试 |
 
 本期实质性新增（0.2.0 → 0.3.0）：
 
@@ -26,7 +27,7 @@
 6. 性能：编辑距离按长度差剪枝，1,000 条文献 × 300 条未定义引用从 156.5 ms 降到 91.9 ms（快 41%），正常路径不受影响。
 7. **`crossref` 语义**：生效字段（自身优先 / 父条目继承 / `proceedings.title → booktitle` / 多级链）、使用关系沿依赖传播、新增 `MBG006`（目标缺失、自引用、循环、类型不匹配）。
 8. **`docs/spec.md`**：以 BibTeX 规范的 L1/L2/L3 分层定义最终兼容目标，附「条款 → 实现 → 测试」矩阵与 out-of-scope 清单。
-9. 工程验证：117 项测试、零警告、`moon fmt` 幂等、9 组一键演示、性能基准。
+9. 工程验证：129 项测试、零警告、`moon fmt` 幂等、11 组一键演示、性能基准。
 
 ## 三、验证方式（复制即用）
 
@@ -35,7 +36,7 @@ git clone https://github.com/cookies060809/MoonBibGuard.git
 cd MoonBibGuard
 
 moon check --target js --deny-warn    # 期望：零警告
-moon test  --target js                # 期望：Total tests: 117, passed: 117, failed: 0
+moon test  --target js                # 期望：Total tests: 129, passed: 129, failed: 0
 moon build --target js
 
 # 一键跑完 8 组场景并断言退出码（Windows / Linux 各一份脚本）
@@ -92,7 +93,7 @@ node scripts/bench.mjs            # 期望：100 → 10000 条规模 49.1 → 16
 | MoonBit 为主 | 解析 / 提取 / 规则 / 配置 / 四种报告均在 `.mbt`；外部依赖仅 `moonbitlang/core`；Node 只做 argv 与文件 IO |
 | 仓库公开 | https://github.com/cookies060809/MoonBibGuard（MIT） |
 | 能够运行 | README 快速开始 + `scripts/demo.ps1` / `demo.sh` 一键 8 组 |
-| 工作有效 | 本期 0.1.0 → 0.2.0 的实质新增见第二节；CI 全绿（117 项测试） |
+| 工作有效 | 本期 0.1.0 → 0.2.0 的实质新增见第二节；CI 全绿（129 项测试） |
 | 开源合规 | MIT；原创实现，未移植、未复制第三方代码 |
 | AI 可解释 | `docs/architecture.md`、`docs/rules.md`、`docs/compatibility.md`、`docs/performance.md`、`docs/devlog.md`、`CHANGELOG.md` |
 
@@ -119,7 +120,7 @@ node scripts/bench.mjs            # 期望：100 → 10000 条规模 49.1 → 16
 | 包地址 | https://mooncakes.io/docs/cookies060809/moonbibguard（`0.3.0`） |
 | 许可证 | MIT |
 | 技术栈 | MoonBit（JS 后端）+ Node.js（仅 IO） |
-| 测试规模 | 117 项，`moon test --target js` |
+| 测试规模 | 129 项，`moon test --target js` |
 | 演示命令 | `powershell -File scripts/demo.ps1` 或 `bash scripts/demo.sh` |
 | 版本 tag | `v0.1.1`、`v0.2.0`、`v0.2.1`、`v0.3.0` |
 
@@ -151,7 +152,7 @@ node scripts/bench.mjs            # 期望：100 → 10000 条规模 49.1 → 16
 ```bash
 git log --since=2026-09-01 --oneline | wc -l   # 提交次数
 moon test --target js                          # 期望 117 项全通过
-powershell -File scripts/demo.ps1               # 期望 9 组全通过（含 crossref）
+powershell -File scripts/demo.ps1               # 期望 11 组全通过（含 crossref / multi-bib / xdata）
 ```
 
 ### 附：有效提交次数（上一轮的意见，已解决）

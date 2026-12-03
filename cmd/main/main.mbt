@@ -70,7 +70,7 @@ fn print_usage() -> Unit {
   println("")
   println("选项：")
   println(
-    "  --bib <文件>         显式指定文献库，可一次检查多个 Markdown",
+    "  --bib <文件>         指定文献库，可重复（--bib a.bib --bib b.bib 合并检查）",
   )
   println(
     "  --config <文件>      指定配置文件，默认自动读取 .moonbibguard.json",
@@ -155,7 +155,7 @@ fn join_files(files : Array[String]) -> String {
 fn main {
   let args = js_argv()
   let mut md_files : Array[String] = []
-  let mut bib_file = ""
+  let bib_files : Array[String] = []
   let mut bib_given = false
   let mut format = "text"
   let mut format_given = false
@@ -198,7 +198,7 @@ fn main {
       }
     } else if a == "--bib" {
       if i + 1 < args.length() {
-        bib_file = args[i + 1]
+        bib_files.push(args[i + 1])
         bib_given = true
         i = i + 1
       } else {
@@ -253,15 +253,15 @@ fn main {
     strict = true
   }
   if !bib_given && config.bib != "" {
-    bib_file = resolve_relative(dir_of(cfg_file), config.bib)
+    bib_files.push(resolve_relative(dir_of(cfg_file), config.bib))
     bib_given = true
   }
   if !bib_given {
     if md_files.length() == 2 {
-      bib_file = md_files[1]
+      bib_files.push(md_files[1])
       md_files = [md_files[0]]
     } else if md_files.length() == 1 {
-      bib_file = "references.bib"
+      bib_files.push("references.bib")
     } else if md_files.length() > 2 {
       println(
         "一次检查多个 Markdown 文件时，请用 --bib 显式指定文献库。",
@@ -272,7 +272,7 @@ fn main {
       return
     }
   }
-  if md_files.length() == 0 || bib_file == "" {
+  if md_files.length() == 0 || bib_files.length() == 0 {
     println("需要给出 Markdown 正文和 BibTeX 文献库路径。")
     println("")
     print_usage()
@@ -300,18 +300,23 @@ fn main {
     js_set_exit_code(2)
     return
   }
-  if !js_exists(bib_file) {
-    println("找不到 BibTeX 文件：\{bib_file}")
-    js_set_exit_code(2)
-    return
+  for f in bib_files {
+    if !js_exists(f) {
+      println("找不到 BibTeX 文件：\{f}")
+      js_set_exit_code(2)
+      return
+    }
   }
   let docs : Array[(String, String)] = []
   for f in md_files {
     docs.push((@moonbibguard.slash_path(f), js_read(f)))
   }
-  let bib_text = js_read(bib_file)
-  let bib_name = @moonbibguard.slash_path(bib_file)
-  let raw_report = @moonbibguard.analyze_docs(docs, bib_text, bib_file=bib_name)
+  let libs : Array[(String, String)] = []
+  for f in bib_files {
+    libs.push((@moonbibguard.slash_path(f), js_read(f)))
+  }
+  let bib_name = join_files(bib_files)
+  let raw_report = @moonbibguard.analyze_libraries(docs, libs)
   let report = @moonbibguard.apply_config(raw_report, config)
   let text = if quiet {
     "检查完成：\{report.error_count} 个错误 · \{report.warning_count} 个警告"

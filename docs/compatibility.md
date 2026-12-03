@@ -26,14 +26,18 @@ Pandoc 的 Markdown 引用语法是 MoonBibGuard 的对齐目标，但**本项�
 2. **正文裸写的 `@smith2024` 不视为引用**。Pandoc 支持这种 in-text 形式，但它与邮箱、@ 用户名高度混淆；本工具只在 `[...]` 内识别，宁可少报也不误报。这是已知限制，写在 README 里。
 3. **不支持 `\cite{}`**。那是 LaTeX 语法，不在范围内。
 
-## 2. 没有做运行时差异对照的原因
+## 2. 运行时差异对照（已执行）
 
-本机（Windows 开发环境）**没有安装 Pandoc**，所以没有跑过「同一份 Markdown 交给 Pandoc 与交给 MoonBibGuard，比对抽取出的键集合」这种运行时对照。为了避免夸大，仓库里不提供未经运行验证的对照脚本，只提供：
+`0.4.0` 起不再只有语义表格：`scripts/pandoc-compare.mjs` 把同一组输入分别交给 Pandoc（`--citeproc`）与 MoonBibGuard，比对**两边都明确表态的那个事实**——哪些引用键无法解析。结果写在 [`docs/pandoc-comparison.md`](pandoc-comparison.md)，由脚本生成、可重跑：
 
-- 上表的语义用例（已在单元测试中固化）；
-- 下面这份可复现的对照方法，供有 Pandoc 的环境自行执行。
+```bash
+moon build --target js
+node scripts/pandoc-compare.mjs --out docs/pandoc-comparison.md
+```
 
-## 3. 如何自行做运行时对照
+当前结论（Pandoc 3.14，8 组用例）：未定义键集合 **8/8 一致**。差异只出现在「MoonBibGuard 更严格」的方向上——例如重复引用键我们会报 `MBG002`，Pandoc 静默取其中一条。CI 里有一个独立的 `pandoc` job 持续跑这件事，结果作为产物上传。
+
+## 3. 手工对照方法（供无脚本环境复核）
 
 ```bash
 # 1) 准备一份样例
