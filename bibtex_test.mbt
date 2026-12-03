@@ -208,3 +208,11 @@ test "entry with few fields still parses after @string block" {
   assert_eq(db.entries.length(), 1)
   assert_eq(db.errors.length(), 0)
 }
+
+///|
+test "entry truncated after a closed value still reports an error" {
+  // Regression: the loop used to exit on `i < n` before noticing the entry
+  // brace was missing, so a truncated entry was accepted silently.
+  let db = @moonbibguard.parse_bibtex("@misc{broken, title = {T}")
+  assert_eq(db.errors.length(), 1)
+}

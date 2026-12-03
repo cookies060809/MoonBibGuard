@@ -8,6 +8,10 @@ pub(all) struct BibEntry {
   author : String
   fields : Map[String, String]
   line : Int32
+  /// Which `.bib` file the entry came from. Empty while parsing; filled in by
+  /// `with_source` so that a multi-library run can point each diagnostic at the
+  /// right file.
+  source : String
 }
 
 ///|
@@ -359,6 +363,7 @@ fn parse_entry_body(
   let mut i = pos
   let mut l = start_line
   let mut broken = false
+  let mut closed = false
   while i < n {
     let (p, nl) = skip_space(cs, n, i, l)
     i = p
@@ -369,6 +374,7 @@ fn parse_entry_body(
     }
     if cs[i] == close {
       i = i + 1
+      closed = true
       break
     }
     if cs[i] == ',' {
@@ -417,7 +423,10 @@ fn parse_entry_body(
       None => fields.set(name, value)
     }
   }
-  if broken && i >= n {
+  // Reaching EOF without the closing brace is an error. `broken` alone is not
+  // enough: when the last field value ends exactly at EOF the loop exits on its
+  // condition, and a truncated entry would be accepted silently.
+  if !closed && (!broken || i >= n) {
     errors.push({ line: start_line, message: "条目 \{key} 没有闭合", })
   }
   let title = match fields.get("title") {
@@ -440,6 +449,7 @@ fn parse_entry_body(
     author,
     fields,
     line: start_line,
+    source: "",
   })
   (i, l)
 }
@@ -670,4 +680,24 @@ pub fn parse_bibtex(text : String) -> BibDatabase {
     line = l3
   }
   { entries, errors, macros, }
+}
+
+///|
+/// Returns the same database with every entry tagged by `file`, so diagnostics
+/// can name their source when several `.bib` files are merged into one index.
+pub fn with_source(db : BibDatabase, file : String) -> BibDatabase {
+  let tagged : Array[BibEntry] = []
+  for e in db.entries {
+    tagged.push({
+      key: e.key,
+      entry_type: e.entry_type,
+      title: e.title,
+      year: e.year,
+      author: e.author,
+      fields: e.fields,
+      line: e.line,
+      source: file,
+    })
+  }
+  { entries: tagged, errors: db.errors, macros: db.macros, }
 }
