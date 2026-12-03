@@ -46,6 +46,8 @@ run_case "broken         五类规则齐发" 1 examples/broken/paper.md --bib ex
 run_case "book           多文件 + @string" 1 examples/book/ch1-intro.md examples/book/ch2-method.md --bib examples/book/references.bib
 run_case "paper-project  仿真实论文 + 配置文件" 0 examples/paper-project/intro.md examples/paper-project/method.md --config examples/paper-project/.moonbibguard.json
 run_case "crossref       依赖继承 + 父条目不算未使用" 0 examples/crossref/paper.md --bib examples/crossref/references.bib
+run_case "multi-bib      两个 .bib 合并 + 跨文件交叉引用" 0 examples/multi-bib/paper.md --bib examples/multi-bib/library.bib --bib examples/multi-bib/papers.bib
+run_case "xdata          @xdata 字段集继承" 0 examples/xdata/paper.md --bib examples/xdata/references.bib
 run_case "sarif          SARIF 报告（paper）" 1 examples/paper.md examples/references.bib --format sarif
 
 echo

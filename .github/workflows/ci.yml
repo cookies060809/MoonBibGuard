@@ -101,6 +101,17 @@ jobs:
           # 期望 0 错误 0 警告：继承生效，且父条目不算未使用。
           node _build/js/debug/build/cmd/main/main.js examples/crossref/paper.md examples/crossref/references.bib
 
+      - name: Demo on merged libraries (expect success)
+        run: |
+          # 论文集在 library.bib、论文在 papers.bib，crossref 跨文件。
+          node _build/js/debug/build/cmd/main/main.js examples/multi-bib/paper.md \
+            --bib examples/multi-bib/library.bib --bib examples/multi-bib/papers.bib
+
+      - name: Demo on xdata field sets (expect success)
+        run: |
+          node _build/js/debug/build/cmd/main/main.js examples/xdata/paper.md \
+            --bib examples/xdata/references.bib
+
       - name: JSON / SARIF / config conform to schema
         run: node scripts/check-schema.mjs
 
@@ -111,3 +122,33 @@ jobs:
         run: |
           moon fmt
           git diff --exit-code
+
+  # Runtime cross-check against Pandoc. Separate job: it needs an extra toolchain
+  # (pandoc), and a failure here means a semantic divergence, which is worth
+  # seeing on its own rather than buried in the main job.
+  pandoc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        uses: hustcer/setup-moonbit@v1
+
+      - name: Install pandoc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pandoc
+          pandoc --version | head -n 1
+
+      - name: Build CLI
+        run: moon build --target js
+
+      - name: Compare undefined-citation sets with pandoc
+        run: node scripts/pandoc-compare.mjs --out pandoc-comparison.md
+
+      - name: Upload the comparison report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pandoc-comparison
+          path: pandoc-comparison.md

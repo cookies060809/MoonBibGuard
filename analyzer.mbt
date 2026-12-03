@@ -77,14 +77,15 @@ pub fn length_gap_within(a : String, b : String, limit : Int32) -> Bool {
 }
 
 ///|
-/// Analyzes one or more Markdown documents against one BibTeX library.
-/// `docs` holds `(file_name, markdown_text)` pairs.
-pub fn analyze_docs(
+/// Analyzes documents against one or more BibTeX libraries.
+///
+/// `libs` holds `(file_name, bibtex_text)` pairs. Entries from all files share
+/// one key index, which mirrors what a `\bibliography{a,b}` build does: a key
+/// defined in either file resolves, and a duplicate across files is reported.
+pub fn analyze_libraries(
   docs : Array[(String, String)],
-  bibtex_text : String,
-  bib_file~ : String = "references.bib",
+  libs : Array[(String, String)],
 ) -> Report {
-  let db = parse_bibtex(bibtex_text)
   let tagged : Array[(String, Citation)] = []
   for doc in docs {
     let (name, text) = doc
@@ -92,51 +93,65 @@ pub fn analyze_docs(
       tagged.push((name, cite))
     }
   }
+  let entries : Array[BibEntry] = []
+  let syntax : Array[(String, BibParseError)] = []
+  for lib in libs {
+    let (file, text) = lib
+    let db = with_source(parse_bibtex(text), file)
+    for e in db.entries {
+      entries.push(e)
+    }
+    for err in db.errors {
+      syntax.push((file, err))
+    }
+  }
   let diags : Array[Diagnostic] = []
   let index : Map[String, Array[BibEntry]] = Map([])
-  for entry in db.entries {
+  for entry in entries {
     match index.get(entry.key) {
       Some(list) => list.push(entry)
       None => index.set(entry.key, [entry])
     }
   }
-  // MBG005: BibTeX syntax problems
-  for err in db.errors {
+  // MBG005: BibTeX syntax problems, attributed to the file they came from.
+  for item in syntax {
+    let (file, err) = item
     diags.push({
       code: "MBG005",
       severity: Error,
-      file: bib_file,
+      file,
       line: err.line,
       column: 0,
       message: "BibTeX 语法错误：\{err.message}",
       suggestion: None,
     })
   }
-  // MBG002: duplicated keys
-  let seen : Map[String, Int32] = Map([])
-  for entry in db.entries {
+  // MBG002: duplicated keys (also across files, which is what a merged build
+  // would hit).
+  let seen : Map[String, (String, Int32)] = Map([])
+  for entry in entries {
     match seen.get(entry.key) {
-      Some(first_line) =>
+      Some(origin) =>
         diags.push({
           code: "MBG002",
           severity: Error,
-          file: bib_file,
+          file: entry.source,
           line: entry.line,
           column: 0,
-          message: "重复的引用键 \{entry.key}，它已在第 \{first_line} 行定义过",
+          message: "重复的引用键 \{entry.key}，它已在 \{origin.0}:\{origin.1} 定义过",
           suggestion: Some("为其中一条文献改用唯一的引用键"),
         })
-      None => seen.set(entry.key, entry.line)
+      None => seen.set(entry.key, (entry.source, entry.line))
     }
   }
-  // MBG006: broken or ill-typed crossref links
-  for entry in db.entries {
+  // MBG006: broken or ill-typed crossref / xdata links.
+  for entry in entries {
     match crossref_issue(entry, index) {
       Some(Missing(parent)) =>
         diags.push({
           code: "MBG006",
           severity: Error,
-          file: bib_file,
+          file: entry.source,
           line: entry.line,
           column: 0,
           message: "条目 \{entry.key} 的 crossref 指向 \{parent}，但文献库里没有这个键",
@@ -148,7 +163,7 @@ pub fn analyze_docs(
         diags.push({
           code: "MBG006",
           severity: Error,
-          file: bib_file,
+          file: entry.source,
           line: entry.line,
           column: 0,
           message: "条目 \{entry.key} 的 crossref 指向它自己",
@@ -160,7 +175,7 @@ pub fn analyze_docs(
         diags.push({
           code: "MBG006",
           severity: Error,
-          file: bib_file,
+          file: entry.source,
           line: entry.line,
           column: 0,
           message: "条目 \{entry.key} 的 crossref 链形成循环，回到 \{key}",
@@ -170,7 +185,7 @@ pub fn analyze_docs(
         diags.push({
           code: "MBG006",
           severity: Warning,
-          file: bib_file,
+          file: entry.source,
           line: entry.line,
           column: 0,
           message: "条目 \{entry.key}（@\{child_type}）crossref 到 @\{parent_type} 条目 \{parent}，类型不匹配",
@@ -178,12 +193,52 @@ pub fn analyze_docs(
             "检查 crossref 目标是否为对应类型的父条目",
           ),
         })
+      Some(MissingXdata(key)) =>
+        diags.push({
+          code: "MBG006",
+          severity: Error,
+          file: entry.source,
+          line: entry.line,
+          column: 0,
+          message: "条目 \{entry.key} 的 xdata 指向 \{key}，但文献库里没有这个键",
+          suggestion: Some(
+            "补上名为 \{key} 的 @xdata 字段集，或从 xdata 里去掉它",
+          ),
+        })
+      Some(XdataNotXdata(key, kind)) =>
+        diags.push({
+          code: "MBG006",
+          severity: Warning,
+          file: entry.source,
+          line: entry.line,
+          column: 0,
+          message: "条目 \{entry.key} 的 xdata 指向 @\{kind} 条目 \{key}，它不是 @xdata 字段集",
+          suggestion: Some(
+            "xdata 只能引用 @xdata 条目；改用 crossref 或新建 @xdata",
+          ),
+        })
+      Some(XdataCycle(_)) =>
+        diags.push({
+          code: "MBG006",
+          severity: Error,
+          file: entry.source,
+          line: entry.line,
+          column: 0,
+          message: "条目 \{entry.key} 的 xdata 引用形成循环",
+          suggestion: Some(
+            "断开循环：让链上某个 @xdata 不再引用其它字段集",
+          ),
+        })
       None => ()
     }
   }
   // MBG004: missing required fields — judged on the *effective* entry, so a
-  // field inherited through crossref counts as present.
-  for entry in db.entries {
+  // field inherited through crossref or xdata counts as present. `@xdata` is a
+  // field container, not a bibliography entry, so it has no required fields.
+  for entry in entries {
+    if entry.entry_type == "xdata" {
+      continue
+    }
     let effective = effective_fields(entry, index)
     let parent = crossref_parent(entry)
     for field in required_fields(entry.entry_type) {
@@ -197,7 +252,7 @@ pub fn analyze_docs(
           diags.push({
             code: "MBG004",
             severity: Warning,
-            file: bib_file,
+            file: entry.source,
             line: entry.line,
             column: 0,
             message: "条目 \{entry.key}（@\{entry.entry_type}）缺少字段 \{field}\{inherited_note}",
@@ -217,7 +272,7 @@ pub fn analyze_docs(
       None => {
         let mut best = ""
         let mut best_distance = 3
-        for entry in db.entries {
+        for entry in entries {
           // Levenshtein distance is at least the length difference, so any
           // candidate that cannot beat `best_distance` is skipped without
           // running the O(n*m) table. This keeps a large library cheap when
@@ -249,11 +304,11 @@ pub fn analyze_docs(
   }
   // MBG003: unused entries.
   //
-  // Crossref changes the basis: a `@inproceedings` that is cited makes its
+  // Both dependency kinds change the basis. A cited `@inproceedings` makes its
   // `@proceedings` parent reachable, and BibTeX never prints the parent on its
-  // own. So usage propagates from a cited child to its parent chain before the
-  // unused check runs. Without this, every crossref-ed library would report its
-  // parents as unused.
+  // own; an entry that lists `xdata = {set}` consumes that field set. So usage
+  // propagates along both links before the unused check runs. Without this,
+  // every crossref-ed or xdata-ed library would report its parents as unused.
   let cited : Map[String, Bool] = Map([])
   for item in tagged {
     let (_, cite) = item
@@ -262,7 +317,7 @@ pub fn analyze_docs(
   let mut changed = true
   while changed {
     changed = false
-    for entry in db.entries {
+    for entry in entries {
       let used = match cited.get(entry.key) {
         Some(_) => true
         None => false
@@ -279,17 +334,26 @@ pub fn analyze_docs(
             }
           None => ()
         }
+        for key in xdata_parents(entry) {
+          match cited.get(key) {
+            Some(_) => ()
+            None => {
+              cited.set(key, true)
+              changed = true
+            }
+          }
+        }
       }
     }
   }
-  for entry in db.entries {
+  for entry in entries {
     match cited.get(entry.key) {
       Some(_) => ()
       None =>
         diags.push({
           code: "MBG003",
           severity: Warning,
-          file: bib_file,
+          file: entry.source,
           line: entry.line,
           column: 0,
           message: "未使用文献 \{entry.key}：正文中没有引用它",
@@ -313,8 +377,19 @@ pub fn analyze_docs(
     warning_count,
     info_count,
     citation_count: tagged.length(),
-    entry_count: db.entries.length(),
+    entry_count: entries.length(),
   }
+}
+
+///|
+/// Analyzes one or more Markdown documents against one BibTeX library.
+/// `docs` holds `(file_name, markdown_text)` pairs.
+pub fn analyze_docs(
+  docs : Array[(String, String)],
+  bibtex_text : String,
+  bib_file~ : String = "references.bib",
+) -> Report {
+  analyze_libraries(docs, [(bib_file, bibtex_text)])
 }
 
 ///|

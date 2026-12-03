@@ -1,0 +1,24 @@
+% @xdata 字段集：把出版社相关的公共字段抽出来，条目用 xdata = {键} 引用。
+% 这是 BibLaTeX 的扩展；MoonBibGuard 只支持单向引用（字段集不引用别的条目类型）。
+
+@xdata{publisher-springer,
+  publisher = {Springer},
+  address   = {Berlin}
+}
+
+% @book 需要 title / publisher / year；publisher 由 xdata 提供。
+@book{knuth1984,
+  author = {Knuth, Donald E.},
+  title  = {The {\TeX}book},
+  year   = {1984},
+  xdata  = {publisher-springer}
+}
+
+% 自身字段优先：这里显式写了 publisher，就不再取 xdata 里的值。
+@book{lamport1994,
+  author    = {Lamport, Leslie},
+  title     = {LaTeX: A Document Preparation System},
+  year      = {1994},
+  publisher = {Addison-Wesley},
+  xdata     = {publisher-springer}
+}
